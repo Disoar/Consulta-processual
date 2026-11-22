@@ -909,13 +909,6 @@ function abrirProcessoNoPainel(processo){
   painel.src='painel-consulta.html?_='+Date.now()+'#'+processo.id+'.'+encodeURIComponent(tokenConsulta);
   painel.title='Detalhes do processo no SIPAD';
   painel.style.cssText='flex:1;min-height:0;width:100%;border:0';
-  /* celular: faixa fina com "Sair" sempre à vista (o cabeçalho do Painel sai da tela ao rolar) */
-  if(window.matchMedia('(max-width:760px)').matches){
-    var faixaSair=document.createElement('div');
-    faixaSair.style.cssText='flex:none;display:flex;justify-content:flex-end;align-items:center;padding:4px 10px;background:#f2f4f8;border-bottom:1px solid #d6dfec';
-    var botaoSair=botao('Sair',sairConsulta);botaoSair.className='sec';botaoSair.style.cssText='margin:0;padding:4px 14px;font-size:13px';
-    faixaSair.append(botaoSair);tela.append(faixaSair);
-  }
   tela.append(painel);
   document.body.append(tela);
   document.body.style.overflow='hidden';

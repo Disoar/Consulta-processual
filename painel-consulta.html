@@ -783,7 +783,7 @@ function criarPlayerVideoSIPAD(manifesto, buscar, nome) {
     </div>
     <div class="portal-atalhos">
       <a class="portal-link portal-atalho" href="https://sites.google.com/view/corregedoria-gcm-chapadinha-ma/consulta-p%C3%BAblica" target="_blank" rel="noopener noreferrer">Consulta pública</a>
-      <a class="portal-link portal-atalho" href="https://sites.google.com/view/corregedoria-gcm-chapadinha-ma/representa%C3%A7%C3%B5es" target="_blank" rel="noopener noreferrer">Enviar representação</a>
+      <a class="portal-link portal-atalho" href="https://sites.google.com/view/corregedoria-gcm-chapadinha-ma/representa%C3%A7%C3%B5es" target="_blank" rel="noopener noreferrer">Representação administrativa</a>
     </div>
   </div>
   <div class="usr"><span id="usuario"></span><button type="button" id="btnSenha" class="sec" style="display:none;margin:0 0 0 10px" onclick="alterarSenha()">Alterar senha</button><button type="button" id="btnSair" class="sec" style="display:none;margin:0 0 0 10px" onclick="sair()">Sair</button></div>
@@ -1253,8 +1253,7 @@ function carregar(){
       senha.textContent='Meus processos';
       senha.onclick=function(){avisarConsulta('meus-processos')};
       senha.style.display='';
-      sair.onclick=function(){avisarConsulta('sair')};
-      sair.style.display='';
+      sair.style.display='none';
       document.getElementById('app').innerHTML=viewDetalhe();
       pronto();
       return;
@@ -1381,6 +1380,13 @@ function criar(e){e.preventDefault();var f=e.target;
     numero:f.numero.value,nomeExibicao:f.nomeExibicao.value,instauradoEm:f.instauradoEm.value,prazo:f.prazo.value,fase:f.fase.value})
   .then(function(n){view='painel';salvarNav();msg='Processo '+n+' cadastrado e pasta vinculada ao repositório.';return carregar()}).catch(function(er){var r=document.getElementById('resNovo');if(r)r.innerHTML='<div class="msg erro" role="alert">'+esc(er.message||er)+'</div>';else alert(er.message||er)}).finally(function(){salvar.disabled=false})}
 
+function rodapeSair(){
+  return '<div style="margin:24px 0 8px;text-align:center"><button type="button" class="sec" onclick="confirmarSaida()">Sair</button></div>'+
+  '<dialog id="dialogSair" style="width:min(380px,90vw);border:1px solid #d6dfec;border-radius:12px;padding:20px"><h3 style="margin:0 0 8px">Sair da consulta?</h3><p style="margin:0 0 16px">Você precisará entrar novamente para ver o processo.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="sec" onclick="fecharSaida()">Cancelar</button><button type="button" onclick="fecharSaida();encerrarConsulta()">Sair</button></div></dialog>';
+}
+function fecharSaida(){var d=document.getElementById('dialogSair');if(d)d.close()}
+function encerrarConsulta(){avisarConsulta('sair')}
+function confirmarSaida(){var d=document.getElementById('dialogSair');if(d&&d.showModal)d.showModal();else if(confirm('Sair da consulta?'))avisarConsulta('sair')}
 function viewDetalhe(){
   var p=get(atual);if(!p){view='painel';return viewPainel()}
   var s=situacao(p);
@@ -1413,7 +1419,7 @@ function viewDetalhe(){
   }).join('')+'</table>'+(ad?'<dialog id="gestaoMov" style="width:min(1000px,92vw);max-height:85vh;overflow:auto;font-size:12px"></dialog><dialog id="dialogMov" style="width:min(420px,90vw)"></dialog>':'')+'</div>';
   var pc='<div class="duas"><div class="card" id="pecas"><h3>Peças dos autos</h3><p class="muted" role="status">Buscando peças…</p></div><div class="lado" id="lado">'+conteudoLado()+'</div></div>';
   setTimeout(function(){carregarPecas(p.id)},0);
-  return topo+movs+pc;
+  return topo+movs+pc+(window.consultaPainel?rodapeSair():'');
 }
 function gerenciarMov(id){
   var p=get(id), d=document.getElementById('gestaoMov');
