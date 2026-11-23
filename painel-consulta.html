@@ -99,6 +99,7 @@ input,select,textarea{width:100%;padding:10px 12px;border:1px solid #c4ccd9;bord
 .linha{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 button.primario{background:var(--navy);color:#fff;border:0;border-radius:8px;padding:10px 18px;cursor:pointer;font-size:14px;font-weight:600;margin-top:12px}button.primario:hover{background:var(--azul2)}
 button.sec{background:#fff;color:var(--navy);border:1px solid #9fb0c8;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:13px;margin:4px 4px 0 0}
+a.sec{display:inline-flex;align-items:center;background:#fff;color:var(--navy);border:1px solid #9fb0c8;border-radius:8px;padding:7px 12px;cursor:pointer;font-size:13px;margin:4px 4px 0 0;text-decoration:none}
 button:disabled{opacity:.5;cursor:default}
 .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;background:#e8eef7;color:var(--navy);font-weight:600}
 .vermelho{color:var(--verm);font-weight:600}.amarelo{color:var(--amar);font-weight:600}.verde{color:var(--verde);font-weight:600}
@@ -184,7 +185,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
  input,select,textarea{font-size:16px;min-height:44px}
  input[type=checkbox],input[type=radio]{min-height:0;width:22px!important;height:22px}
  button.primario{min-height:46px;width:100%}
- button.sec{min-height:40px;padding:8px 14px}
+ button.sec,a.sec{min-height:40px;padding:8px 14px}
  nav{position:sticky;top:0;z-index:20;-webkit-overflow-scrolling:touch}
  nav button{min-height:46px}
  .card{overflow-x:auto}
@@ -1102,7 +1103,7 @@ function rpc(fn){var a=[].slice.call(arguments,1),token=TOKEN;if(window.consulta
   no(e)}).api(fn,a,token)})}
 function rpcConsultaPainel(fn,args,token){
   var consulta=window.consultaPainel;
-  var acao={getEstado:'estado',listarPecas:'pecas',visualizarPdf:'pdf',visualizarVideo:'video'}[fn];
+  var acao={getEstado:'estado',listarPecas:'pecas',visualizarPdf:'pdf',visualizarVideo:'video',abrirProcessoCompleto:'completo'}[fn];
   if(!acao)return Promise.reject(new Error('Operação indisponível na consulta.'));
   return new Promise(function(resolve,reject){
     executarSipad().withSuccessHandler(resolve).withFailureHandler(reject)
@@ -1371,6 +1372,46 @@ async function acaoLink(id,acao,linkId){
     if(aberto)aberto.hidden=false;
   }catch(er){alert(er.message||er)}
 }
+function marcarTodosRep(botao){
+  var caixas=[].slice.call(document.querySelectorAll('#repositorio .sel-rep'));
+  if(!caixas.length)return;
+  var marcar=!caixas.every(function(c){return c.checked});
+  caixas.forEach(function(c){c.checked=marcar});
+  botao.textContent=marcar?'Desmarcar todos':'Marcar todos';
+}
+async function retirarEmLote(id){
+  var p=get(id);
+  var caixas=[].slice.call(document.querySelectorAll('#repositorio .sel-rep'));
+  var sel=caixas.filter(function(c){return c.checked});
+  if(!sel.length){alert('Marque ao menos um item para retirar.');return}
+  var pastasTotal=caixas.filter(function(c){return c.dataset.tipo==='pasta'}).length;
+  var pastasSel=sel.filter(function(c){return c.dataset.tipo==='pasta'}).length;
+  if(pastasTotal&&pastasSel>=pastasTotal){alert('O repositório precisa conservar pelo menos uma pasta ou arquivo. Desmarque ao menos um deles.');return}
+  var lista=sel.map(function(c){return '• '+(c.dataset.tipo==='link'?'Link · ':'Pasta/arquivo · ')+c.dataset.nome}).join('\n');
+  var texto='Retirar '+sel.length+' item(ns) do repositório de '+nomeProc(p)+'?\n\n'+lista+'\n\nO que acontece:\n'+
+    '• Os itens saem da lista do app. Nada é apagado no Google Drive.\n'+
+    (pastasSel?'• Leitores ativos perdem o acesso no Drive às pastas/arquivos retirados.\n':'')+
+    '• Cada item sai de todos os processos em que estiver vinculado, não só deste.\n'+
+    '• Processos que ficarem sem nenhuma pasta ou arquivo deixam de aparecer para os leitores.\n\nConfirmar a retirada?';
+  if(!confirm(texto))return;
+  var feitos=0;
+  try{
+    for(var i=0;i<sel.length;i++){
+      var c=sel[i];
+      if(c.dataset.tipo==='link')await rpc('retirarLinkProcesso',id,c.dataset.id);
+      else await rpc('retirarPastaProcesso',id,c.dataset.id);
+      feitos++;
+    }
+    msg=feitos+' item(ns) retirado(s) do repositório.';
+  }catch(er){
+    msg=feitos+' item(ns) retirado(s) antes do erro.';
+    alert(er.message||er);
+  }
+  delete dadosPainel[chaveDados('listarPecas',id)];delete pecas[id];
+  await carregar();
+  var aberto=document.getElementById('repositorio');
+  if(aberto)aberto.hidden=false;
+}
 function criar(e){e.preventDefault();var f=e.target;
   var pastas=[].map.call(f.querySelector('[data-pastas-novo]').children,function(item){return item.dataset.id});
   if(!pastas.length){alert('Acrescente ao menos uma pasta ou arquivo ao repositório.');return}
@@ -1391,16 +1432,17 @@ function viewDetalhe(){
   var p=get(atual);if(!p){view='painel';return viewPainel()}
   var s=situacao(p);
   var ad=E.admin||E.papel==='colaborador';
-  var topo='<div class="card"><div class="topo-proc"><h2 style="margin:6px 0">'+esc(nomeProc(p))+'</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="sec" onclick="abrirBusca()">Pesquisar no processo</button>'+(E.admin?'<button type="button" class="sec" onclick="var d=document.getElementById(\'repositorio\');d.hidden=!d.hidden">Repositório</button><button type="button" class="sec" id="procSincDrive" onclick="sincronizarAcessosDrive(\'procSincDrive\',\'procDriveStatus\')">Sincronizar com o Google Drive agora</button><button class="sec" onclick="editarPdfAutos('+p.id+')">Editar PDF unificado</button>':'')+'</div></div>'+
+  var topo='<div class="card"><div class="topo-proc"><h2 style="margin:6px 0">'+esc(nomeProc(p))+'</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="sec" onclick="abrirBusca()">Pesquisar no processo</button>'+(E.admin?'<button type="button" class="sec" onclick="var d=document.getElementById(\'repositorio\');d.hidden=!d.hidden">Repositório</button><button type="button" class="sec" id="procSincDrive" onclick="sincronizarAcessosDrive(\'procSincDrive\',\'procDriveStatus\')">Sincronizar com o Google Drive agora</button>':'')+'</div></div>'+
   (E.admin?'<span id="procDriveStatus" role="status"></span>':'')+
   '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px"><span class="muted" id="dado_numero">Nº '+esc(p.numero)+'</span><span class="badge">'+p.tipo+'</span>'+(p.sigiloso?'<span class="badge" style="background:#fde8e8;color:#9b1c1c">🔒 Processo sigiloso</span>':'')+'</div>'+
   '<p id="dado_interessado"><b>Interessado:</b> '+esc(p.interessado)+'</p>'+(p.poloAtivo?'<p><b>Polo ativo:</b> '+esc(p.poloAtivo)+'</p>':'')+(p.poloPassivo?'<p><b>Polo passivo:</b> '+esc(p.poloPassivo)+'</p>':'')+'<p id="dado_objeto"><b>Objeto:</b> '+esc(p.objeto)+'</p>'+
   '<p><b>Prazo do processo:</b> '+(p.prazoProrrogado?esc(p.prazoProrrogado.split('-').reverse().join('/'))+' · ':'')+rotulo(p)+'</p>'+
   (E.admin?'<div id="repositorio" hidden class="card"><h3>Pastas e arquivos do processo</h3>'+
-    ((p.repositorio||[]).length?p.repositorio.filter(function(item){return /^[\w-]+$/.test(item.id)}).map(function(item){var id=item.id;return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #e5e7eb"><span style="flex:1">'+esc(item.pasta?'Pasta · ':'Arquivo · ')+esc(item.nome)+'</span><a target="_blank" rel="noopener noreferrer" href="https://drive.google.com/open?id='+id+'">Abrir no Google Drive</a> <button type="button" class="sec" onclick="acaoRepositorio('+Number(p.id)+',\'trocar\',\''+id+'\')">Trocar</button> <button type="button" class="sec" onclick="acaoRepositorio('+Number(p.id)+',\'retirar\',\''+id+'\')">Retirar</button></div>'}).join(''):'Nenhum item')+
-    (p.links||[]).filter(function(l){return /^[\w-]+$/.test(l.id)}).map(function(l){return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #e5e7eb"><span style="flex:1">Link · '+esc(l.nome)+'</span><a target="_blank" rel="noopener noreferrer" href="'+esc(l.url)+'">Abrir link</a> <button type="button" class="sec" onclick="acaoLink('+Number(p.id)+',\'retirar\',\''+l.id+'\')">Retirar</button></div>'}).join('')+
+    ((p.repositorio||[]).length?p.repositorio.filter(function(item){return /^[\w-]+$/.test(item.id)}).map(function(item){var id=item.id;return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #e5e7eb"><input type="checkbox" class="sel-rep" data-tipo="pasta" data-id="'+id+'" data-nome="'+esc(item.nome)+'" aria-label="Selecionar '+esc(item.nome)+'" style="width:auto;flex:none;margin:0;padding:0;min-height:0"><span style="flex:1">'+esc(item.pasta?'Pasta · ':'Arquivo · ')+esc(item.nome)+'</span><a target="_blank" rel="noopener noreferrer" href="https://drive.google.com/open?id='+id+'">Abrir no Google Drive</a> <button type="button" class="sec" onclick="acaoRepositorio('+Number(p.id)+',\'trocar\',\''+id+'\')">Trocar</button> <button type="button" class="sec" onclick="acaoRepositorio('+Number(p.id)+',\'retirar\',\''+id+'\')">Retirar</button></div>'}).join(''):'Nenhum item')+
+    (p.links||[]).filter(function(l){return /^[\w-]+$/.test(l.id)}).map(function(l){return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #e5e7eb"><input type="checkbox" class="sel-rep" data-tipo="link" data-id="'+l.id+'" data-nome="'+esc(l.nome)+'" aria-label="Selecionar '+esc(l.nome)+'" style="width:auto;flex:none;margin:0;padding:0;min-height:0"><span style="flex:1">Link · '+esc(l.nome)+'</span><a target="_blank" rel="noopener noreferrer" href="'+esc(l.url)+'">Abrir link</a> <button type="button" class="sec" onclick="acaoLink('+Number(p.id)+',\'retirar\',\''+l.id+'\')">Retirar</button></div>'}).join('')+
+    '<div style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="sec" onclick="marcarTodosRep(this)">Marcar todos</button><button type="button" class="sec" onclick="retirarEmLote('+Number(p.id)+')">Retirar selecionados</button></div>'+
     '<button type="button" class="sec" onclick="acaoRepositorio('+Number(p.id)+',\'acrescentar\')">Acrescentar pasta ou arquivo</button> '+
-    '<button type="button" class="sec" onclick="acaoLink('+Number(p.id)+',\'acrescentar\')">Acrescentar link (YouTube etc.)</button></div>':'')+
+    '<button type="button" class="sec" onclick="acaoLink('+Number(p.id)+',\'acrescentar\')">Acrescentar link (YouTube etc.)</button> <button type="button" class="sec" onclick="editarPdfAutos('+Number(p.id)+')">Editar PDF unificado</button></div>':'')+
   '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">'+stepper(p)+
   (ad?'<div style="display:flex;flex-wrap:wrap;gap:6px">'+
     '<button type="button" class="sec" '+(p.fase==='Instauração'?'disabled':'')+' onclick="abrirPassoFase('+Number(p.id)+',-1)">Retroceder fase</button>'+
@@ -1487,7 +1529,7 @@ function carregarPecas(id,quieto){
     var el=alvo();if(!el)return;
     pecas[id]=g;
     el.innerHTML='<div class="vtopo"><h3>Peças dos autos</h3><span id="acoesPdfAutos"></span></div>'+atalhosPecas(g)+'<div class="muted" id="sincInfo" style="font-size:12px;margin:-2px 0 8px"></div>'+listaPecas(g);
-    if(!window.consultaPainel)carregarPdfAutos(id);
+    carregarPdfAutos(id);
     atualizarSetaPrimeiraPeca();
     if(window.consultaPainel)return;
     mostrarSincInfo(id);
@@ -2161,11 +2203,12 @@ async function carregarBloqueiosAcessos(){
   } catch(err){el.textContent=repMsg(err);}
 }
 function seletorModalidade(id){
-  if(id==='novoModo') return seletorModalidadeBase(id)+'<fieldset id="novoEscopo"><legend>O que a pessoa poderá consultar</legend><button type="button" class="sec" onclick="alternarEscopo(\'novoEscopo\')">Marcar todos</button>'+[['mov','Só a movimentação'],['doc','Documentos'],['imagem','Imagens'],['video','Vídeos'],['audio','Áudios'],['link','Links']].map(function(t){
+  if(id==='novoModo') return seletorModalidadeBase(id)+'<fieldset id="novoEscopo"><legend>O que a pessoa poderá consultar</legend><button type="button" class="sec" onclick="alternarEscopo(\'novoEscopo\')">Marcar todos</button>'+TIPOS_ESCOPO.map(function(t){
     return '<label><input type="checkbox" style="width:auto" value="'+t[0]+'" '+(t[0]==='mov'?'checked':'')+' onchange="ajustarEscopoPecas(this)"> '+t[1]+'</label>';
   }).join('')+'</fieldset>';
   return seletorModalidadeBase(id);
 }
+var TIPOS_ESCOPO=[['mov','Só a movimentação'],['doc','Documentos'],['imagem','Imagens'],['video','Vídeos'],['audio','Áudios'],['link','Links'],['completo','Processo completo']];
 function ajustarEscopoPecas(campo){
   var grupo=campo.closest('fieldset'),campos=Array.from(grupo.querySelectorAll('input')), somente=campos.shift();
   if(campo===somente && somente.checked)campos.forEach(function(c){c.checked=false});
@@ -2467,13 +2510,13 @@ function renderLeitores(l){LEI=l;var el=document.getElementById('acLei');if(!el)
 }
 function checksEscopoLeitor(i,tipos){
   var ativos=Array.isArray(tipos)?tipos:['doc','imagem','video','audio','link'];
-  return '<fieldset id="escopoLeitor'+i+'"><legend>O que a pessoa poderá consultar</legend><button type="button" class="sec" onclick="alternarEscopo(\'escopoLeitor'+i+'\')">'+(ativos.length===5?'Desmarcar todos':'Marcar todos')+'</button>'+[['mov','Só a movimentação'],['doc','Documentos'],['imagem','Imagens'],['video','Vídeos'],['audio','Áudios'],['link','Links']].map(function(t){return '<label><input type="checkbox" value="'+t[0]+'" '+((t[0]==='mov'?!ativos.length:ativos.includes(t[0]))?'checked':'')+' onchange="ajustarEscopoPecas(this)"> '+t[1]+'</label>'}).join('')+'</fieldset>';
+  return '<fieldset id="escopoLeitor'+i+'"><legend>O que a pessoa poderá consultar</legend><button type="button" class="sec" onclick="alternarEscopo(\'escopoLeitor'+i+'\')">'+(ativos.length===TIPOS_ESCOPO.length-1?'Desmarcar todos':'Marcar todos')+'</button>'+TIPOS_ESCOPO.map(function(t){return '<label><input type="checkbox" value="'+t[0]+'" '+((t[0]==='mov'?!ativos.length:ativos.includes(t[0]))?'checked':'')+' onchange="ajustarEscopoPecas(this)"> '+t[1]+'</label>'}).join('')+'</fieldset>';
 }
 function salvarEscopoLeitor(i,botao){
   var usuario=LEI[i],tipos=Array.from(document.querySelectorAll('#escopoLeitor'+i+' input:checked')).map(function(c){return c.value}).filter(function(t){return t!=='mov'});
-  var descricao=tipos.length?tipos.map(function(t){return {doc:'documentos',imagem:'imagens',video:'vídeos',audio:'áudios',link:'links'}[t]}).join(', '):'só movimentação';
+  var descricao=tipos.length?tipos.map(function(t){return {doc:'documentos',imagem:'imagens',video:'vídeos',audio:'áudios',link:'links',completo:'processo completo'}[t]}).join(', '):'só movimentação';
   if(!confirm('Alterar agora os itens que '+usuario.nome+' poderá consultar para: '+descricao+'?'))return;
-  executarAcesso(botao,'definirEscopoPecas',[usuario.email,tipos],function(){atualizarAcessos(['listarLeitores'],'Itens consultáveis atualizados.')});
+  executarAcesso(botao,'definirEscopoPecas',[usuario.email,tipos],function(r){atualizarAcessos(['listarLeitores'],'Itens consultáveis atualizados.');if(r&&r.aviso)alert(r.aviso)});
 }
 function verMensagemConcessao(i,botao){
   var janela=abrirJanelaAcesso('Mensagem de acesso','');
@@ -3568,13 +3611,30 @@ async function downloadTransferir(pid,f,pdf,estado,controle,iniciar,gravar){
 <script>
 var estadosPdfAutos = {};
 
+/* Botão "Ver processo completo": abre o PDF unificado no Drive, em outra aba, com a conta Google da pessoa.
+   O servidor só envia o endereço (completoUrl) a quem tem a permissão "Processo completo"; sem ela o botão não aparece. */
+function atualizarBotaoProcessoCompleto(id) {
+  var alvo = document.getElementById('acoesPdfAutos');
+  if (!alvo) return;
+  alvo.replaceChildren();
+  var p = get(id), url = p && p.completoUrl;
+  if (!/^https:\/\/drive\.google\.com\/file\/d\/[\w-]+\/view$/.test(url || '')) return;
+  var link = document.createElement('a');
+  link.className = 'sec';
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = 'Ver processo completo';
+  link.onclick = function() { rpcDiscreto('abrirProcessoCompleto', id).catch(function(){}); };
+  alvo.append(link);
+}
+
 function carregarPdfAutos(id) {
+  atualizarBotaoProcessoCompleto(id);
+  if (window.consultaPainel) return; // baixar o PDF de uma peça não existe na Consulta
   rpc('downloadManifesto', id).then(function(estado) {
     estadosPdfAutos[id] = estado;
     if (atual !== id || view !== 'detalhe') return;
-    var alvo = document.getElementById('acoesPdfAutos');
-    if (alvo) alvo.innerHTML = estado.permitido && estado.disponivel
-      ? '<button class="sec" onclick="baixarPdfAutos('+id+',\'pdf-oficial\',this)">Baixar processo completo</button>' : '';
     atualizarBotaoPdfPeca(id);
   }).catch(function(){});
 }
@@ -3594,10 +3654,13 @@ function atualizarBotaoPdfPeca(id) {
 async function editarPdfAutos(id) {
   try {
     var estado = await rpc('downloadManifesto', id);
-    var entrada = prompt('PDF unificado dos autos\nCole o link ou ID do PDF no Drive. Apague o valor para remover o vínculo.', estado.vinculo);
+    var entrada = prompt('PDF unificado dos autos (processo completo)\nCole o link ou ID do PDF no Drive. Apague o valor para remover o vínculo.\nQuem tem a permissão "Processo completo" passa a ter acesso a este arquivo no Drive.', estado.vinculo);
     if (entrada === null) return;
-    await rpc('downloadPreparar', id, entrada);
+    var novo = await rpc('downloadPreparar', id, entrada);
+    var p = get(id);
+    if (p) p.completoUrl = novo.url || '';
     carregarPdfAutos(id);
+    if (novo.aviso) alert(novo.aviso);
   } catch (erro) { alert(erro.message || erro); }
 }
 
