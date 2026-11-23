@@ -1442,7 +1442,7 @@ function viewDetalhe(){
     (p.links||[]).filter(function(l){return /^[\w-]+$/.test(l.id)}).map(function(l){return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #e5e7eb"><input type="checkbox" class="sel-rep" data-tipo="link" data-id="'+l.id+'" data-nome="'+esc(l.nome)+'" aria-label="Selecionar '+esc(l.nome)+'" style="width:auto;flex:none;margin:0;padding:0;min-height:0"><span style="flex:1">Link · '+esc(l.nome)+'</span><a target="_blank" rel="noopener noreferrer" href="'+esc(l.url)+'">Abrir link</a> <button type="button" class="sec" onclick="acaoLink('+Number(p.id)+',\'retirar\',\''+l.id+'\')">Retirar</button></div>'}).join('')+
     '<div style="margin:8px 0;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="sec" onclick="marcarTodosRep(this)">Marcar todos</button><button type="button" class="sec" onclick="retirarEmLote('+Number(p.id)+')">Retirar selecionados</button></div>'+
     '<button type="button" class="sec" onclick="acaoRepositorio('+Number(p.id)+',\'acrescentar\')">Acrescentar pasta ou arquivo</button> '+
-    '<button type="button" class="sec" onclick="acaoLink('+Number(p.id)+',\'acrescentar\')">Acrescentar link (YouTube etc.)</button> <button type="button" class="sec" onclick="editarPdfAutos('+Number(p.id)+')">Editar PDF unificado</button></div>':'')+
+    '<button type="button" class="sec" onclick="acaoLink('+Number(p.id)+',\'acrescentar\')">Acrescentar link (YouTube etc.)</button> <button type="button" class="sec" onclick="editarPdfAutos('+Number(p.id)+')">Editar processo completo</button></div>':'')+
   '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px">'+stepper(p)+
   (ad?'<div style="display:flex;flex-wrap:wrap;gap:6px">'+
     '<button type="button" class="sec" '+(p.fase==='Instauração'?'disabled':'')+' onclick="abrirPassoFase('+Number(p.id)+',-1)">Retroceder fase</button>'+
@@ -2208,7 +2208,7 @@ function seletorModalidade(id){
   }).join('')+'</fieldset>';
   return seletorModalidadeBase(id);
 }
-var TIPOS_ESCOPO=[['mov','Só a movimentação'],['doc','Documentos'],['imagem','Imagens'],['video','Vídeos'],['audio','Áudios'],['link','Links'],['completo','Processo completo']];
+var TIPOS_ESCOPO=[['mov','Só a movimentação'],['doc','Documentos'],['imagem','Imagens'],['video','Vídeos'],['audio','Áudios'],['link','Links']];
 function ajustarEscopoPecas(campo){
   var grupo=campo.closest('fieldset'),campos=Array.from(grupo.querySelectorAll('input')), somente=campos.shift();
   if(campo===somente && somente.checked)campos.forEach(function(c){c.checked=false});
@@ -2514,7 +2514,7 @@ function checksEscopoLeitor(i,tipos){
 }
 function salvarEscopoLeitor(i,botao){
   var usuario=LEI[i],tipos=Array.from(document.querySelectorAll('#escopoLeitor'+i+' input:checked')).map(function(c){return c.value}).filter(function(t){return t!=='mov'});
-  var descricao=tipos.length?tipos.map(function(t){return {doc:'documentos',imagem:'imagens',video:'vídeos',audio:'áudios',link:'links',completo:'processo completo'}[t]}).join(', '):'só movimentação';
+  var descricao=tipos.length?tipos.map(function(t){return {doc:'documentos',imagem:'imagens',video:'vídeos',audio:'áudios',link:'links'}[t]}).join(', '):'só movimentação';
   if(!confirm('Alterar agora os itens que '+usuario.nome+' poderá consultar para: '+descricao+'?'))return;
   executarAcesso(botao,'definirEscopoPecas',[usuario.email,tipos],function(r){atualizarAcessos(['listarLeitores'],'Itens consultáveis atualizados.');if(r&&r.aviso)alert(r.aviso)});
 }
@@ -3654,7 +3654,7 @@ function atualizarBotaoPdfPeca(id) {
 async function editarPdfAutos(id) {
   try {
     var estado = await rpc('downloadManifesto', id);
-    var entrada = prompt('PDF unificado dos autos (processo completo)\nCole o link ou ID do PDF no Drive. Apague o valor para remover o vínculo.\nQuem tem a permissão "Processo completo" passa a ter acesso a este arquivo no Drive.', estado.vinculo);
+    var entrada = prompt('Processo completo dos autos\nCole o link ou ID do PDF do processo completo no Drive. Apague o valor para remover o vínculo.\nQuem tem acesso a este processo passa a ter acesso a este arquivo no Drive.', estado.vinculo);
     if (entrada === null) return;
     var novo = await rpc('downloadPreparar', id, entrada);
     var p = get(id);
