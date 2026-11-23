@@ -782,7 +782,7 @@ function criarPlayerVideoSIPAD(manifesto, buscar, nome) {
       </div>
     </div>
     <div class="portal-atalhos">
-      <a class="portal-link portal-atalho" href="https://sites.google.com/view/corregedoria-gcm-chapadinha-ma/consulta-p%C3%BAblica" target="_blank" rel="noopener noreferrer">Consulta pública</a>
+      <a class="portal-link portal-atalho" href="https://disoar.github.io/Consulta-processual/" target="_blank" rel="noopener noreferrer">Consulta pública</a>
       <a class="portal-link portal-atalho" href="https://sites.google.com/view/corregedoria-gcm-chapadinha-ma/representa%C3%A7%C3%B5es" target="_blank" rel="noopener noreferrer">Representação administrativa</a>
     </div>
   </div>
@@ -1543,9 +1543,9 @@ function painelVisor(){
   if(!vis)return '<div class="card"><p class="muted">Clique em uma peça da lista para visualizá-la aqui (documentos, áudios e vídeos).</p></div>';
   var proporcao=vis.tipo==='video'?'16 / 9':vis.tipo==='doc'&&!/^image\//i.test(vis.mime)?'1 / 1.4142':'4 / 3';
   var ytLink=celularVisor()?linkYoutubeVisor():'';
-  if(celularVisor()&&!ytLink&&/^[\w-]{10,}$/.test(String(vis.id)))return '<div class="card"><div class="vtopo"><b>'+esc(vis.nome)+'</b><button class="sec" onclick="fechar()">Fechar</button></div>'+
-    '<p class="muted" style="margin:12px 0">Esta peça abre no Google Drive, em outra aba, com o acesso que a sua conta já tem.</p>'+
-    '<a class="primario" href="https://drive.google.com/file/d/'+encodeURIComponent(vis.id)+'/view" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;padding:10px 16px">Abrir no Drive</a></div>';
+  if(celularVisor()&&!ytLink&&(vis.tipo==='video'||window.consultaPainel)&&/^[\w-]{10,}$/.test(String(vis.id)))return '<div class="card"><div class="vtopo"><b>'+esc(vis.nome)+'</b><button class="sec" onclick="fechar()">Fechar</button></div>'+
+    '<p class="muted" style="margin:12px 0">'+(vis.tipo==='video'?'Este vídeo':'Esta peça')+' abre no Google Drive, em outra aba, com o acesso que a sua conta já tem.</p>'+
+    '<a class="primario" href="https://drive.google.com/file/d/'+encodeURIComponent(vis.id)+'/view" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;padding:10px 16px">'+(vis.tipo==='video'?'Abrir o vídeo no Drive':'Abrir no Drive')+'</a></div>';
   if(ytLink)return '<div class="card"><div class="vtopo"><b>'+esc(vis.nome)+'</b><button class="sec" onclick="fechar()">Fechar</button></div>'+
     '<p class="muted" style="margin:12px 0">Este vídeo é do YouTube. Ele abre em outra aba, com o login da sua conta Google.</p>'+
     '<a class="primario" href="'+esc(ytLink)+'" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;padding:10px 16px">Assistir no YouTube</a></div>';
@@ -2241,7 +2241,7 @@ function mostrarMensagemAcesso(janela,r,processos){
   var descricao=processos?'A Corregedoria da Guarda Municipal de Chapadinha concedeu a você acesso ao SIPAD para acompanhar e consultar os autos de: '+processos+'.':
     'Use os dados abaixo para entrar no SIPAD da Corregedoria da Guarda Municipal de Chapadinha.';
   var destino=r.destino||'ambos',links=[];
-  if(destino!=='representacoes')links.push('Consulta Processual: https://sites.google.com/view/corregedoria-gcm-chapadinha-ma/consulta-p%C3%BAblica?authuser=0');
+  if(destino!=='representacoes')links.push('Consulta Processual: https://disoar.github.io/Consulta-processual/');
   if(destino!=='consulta')links.push('Representações: https://sites.google.com/view/corregedoria-gcm-chapadinha-ma/representa%C3%A7%C3%B5es?authuser=0');
   if(r.modalidade==='colaborador')links.push('Painel: https://sites.google.com/view/corregedoria-gcm-chapadinha-ma?authuser=0');
   campo.value=[descricao,'',links.join('\n'),'E-mail para entrar:','','*'+r.email+'*','','Senha temporária:','','*'+r.senha+'*','','A senha temporária permite acesso por 10 dias. Depois desse prazo, ao entrar, será necessário criar sua senha permanente. Você também pode antecipar a troca pelo botão Redefinir senha.','',
