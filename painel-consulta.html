@@ -1543,9 +1543,9 @@ function painelVisor(){
   if(!vis)return '<div class="card"><p class="muted">Clique em uma peça da lista para visualizá-la aqui (documentos, áudios e vídeos).</p></div>';
   var proporcao=vis.tipo==='video'?'16 / 9':vis.tipo==='doc'&&!/^image\//i.test(vis.mime)?'1 / 1.4142':'4 / 3';
   var ytLink=celularVisor()?linkYoutubeVisor():'';
-  if(celularVisor()&&!ytLink&&vis.tipo==='video'&&/^[\w-]{10,}$/.test(String(vis.id)))return '<div class="card"><div class="vtopo"><b>'+esc(vis.nome)+'</b><button class="sec" onclick="fechar()">Fechar</button></div>'+
-    '<p class="muted" style="margin:12px 0">Este vídeo abre no Google Drive, em outra aba, com o acesso que a sua conta já tem.</p>'+
-    '<a class="primario" href="https://drive.google.com/file/d/'+encodeURIComponent(vis.id)+'/view" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;padding:10px 16px">Abrir o vídeo no Drive</a></div>';
+  if(celularVisor()&&!ytLink&&/^[\w-]{10,}$/.test(String(vis.id)))return '<div class="card"><div class="vtopo"><b>'+esc(vis.nome)+'</b><button class="sec" onclick="fechar()">Fechar</button></div>'+
+    '<p class="muted" style="margin:12px 0">Esta peça abre no Google Drive, em outra aba, com o acesso que a sua conta já tem.</p>'+
+    '<a class="primario" href="https://drive.google.com/file/d/'+encodeURIComponent(vis.id)+'/view" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;padding:10px 16px">Abrir no Drive</a></div>';
   if(ytLink)return '<div class="card"><div class="vtopo"><b>'+esc(vis.nome)+'</b><button class="sec" onclick="fechar()">Fechar</button></div>'+
     '<p class="muted" style="margin:12px 0">Este vídeo é do YouTube. Ele abre em outra aba, com o login da sua conta Google.</p>'+
     '<a class="primario" href="'+esc(ytLink)+'" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;padding:10px 16px">Assistir no YouTube</a></div>';
