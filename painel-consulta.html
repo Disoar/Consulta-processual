@@ -1015,7 +1015,7 @@ function criarPlayerVideoSIPAD(manifesto, buscar, nome) {
   <button type="button" id="setaAvancar" aria-label="Avançar" title="Avançar" onclick="histAvancar()"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
 </div>
 <script>
-var FASES=['Instauração','Instrução','Defesa','Relatório','Julgamento','Concluído'];
+var FASES=['Instauração','Instrução','Defesa','Relatório','Despacho decisório','Julgamento','Concluído'];
 var TIPOS=['Sindicância','PAD','Processo administrativo geral'];
 var PAINEL_URL='https://script.google.com/macros/s/AKfycbx-Z8jKaT_sWFTcRsSkzeGRqQpQeJSOR9PzCr0kUcAIDDtOobzfxR7HCtQnZcwW1BeFuw/exec';
 var INICIO=true, E=null, view='painel', atual=null, filtro='todos', pecas={}, vis=null, msg='';
@@ -1194,8 +1194,10 @@ function dias(a,b){return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00
 function soma(s,n){var d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function get(id){return E.processos.filter(function(p){return p.id===id})[0]}
 function prazoDias(p){var c=E.config;if(p.fase==='Instrução')return c.instrucao[p.tipo];if(p.fase==='Defesa')return c.defesa;if(p.fase==='Relatório')return c.relatorio;if(p.fase==='Julgamento')return c.julgamento;return null}
-function situacao(p){return p.fase!=='Concluído'&&p.prazoProrrogado?{fim:p.prazoProrrogado,restam:dias(E.hoje,p.prazoProrrogado)}:null}
-function rotulo(p){var s=situacao(p);if(!s)return p.fase==='Concluído'?'<span class="badge">concluído</span>':'<span class="vermelho">Prazo pendente de conferência</span>';if(s.restam<0)return '<span class="vermelho">vencido há '+(-s.restam)+' dia(s)</span>';if(s.restam<=5)return '<span class="amarelo">vence em '+s.restam+' dia(s)</span>';return '<span class="verde">'+s.restam+' dia(s) restantes</span>'}
+/* O prazo é o do despacho decisório: até ele ser lavrado (fase anterior à de Despacho decisório) o prazo corre; depois disso, cumprido. */
+function prazoCorrendo(p){return p.fase!=='Concluído'&&FASES.indexOf(p.fase)<FASES.indexOf('Despacho decisório')}
+function situacao(p){return prazoCorrendo(p)&&p.prazoProrrogado?{fim:p.prazoProrrogado,restam:dias(E.hoje,p.prazoProrrogado)}:null}
+function rotulo(p){var s=situacao(p);if(!s){if(p.fase==='Concluído')return '<span class="badge">concluído</span>';if(FASES.indexOf(p.fase)>=FASES.indexOf('Despacho decisório'))return '<span class="verde">Despacho decisório lavrado · prazo cumprido</span>';return '<span class="vermelho">Prazo pendente de conferência</span>';}if(s.restam<0)return '<span class="vermelho">vencido há '+(-s.restam)+' dia(s)</span>';if(s.restam<=5)return '<span class="amarelo">vence em '+s.restam+' dia(s)</span>';return '<span class="verde">'+s.restam+' dia(s) restantes</span>'}
 function stepper(p){var k=FASES.indexOf(p.fase);return '<div class="fases">'+FASES.map(function(f,i){var e=p.etapas&&p.etapas[i];return '<span class="fase '+(i===k?'atual':e==='concluida'||(!p.etapas&&i<k)?'feita':'')+'">'+f+(e==='inexistente'?' · Inexistente':e==='dispensada'?' · Dispensada':e==='concluida'?' · Concluída':'')+'</span>'}).join('')+'</div>'}
 function nomeProc(p){
   if(p.nomeExibicao)return p.nomeExibicao;
@@ -1302,7 +1304,7 @@ function formNovoProcesso(){
   '<form onsubmit="criar(event)"><div class="linha"><label>Número do processo<input name="numero" maxlength="60" placeholder="Gerado automaticamente se vazio"></label>'+
   '<label>Nome de exibição<input name="nomeExibicao" maxlength="200" placeholder="Gerado pelo tipo e número se vazio"></label></div>'+
   '<div class="linha"><label>Tipo<select name="tipo">'+TIPOS.map(function(t){return '<option>'+t+'</option>'}).join('')+'</select></label>'+
-  '<label>Fase inicial<select name="fase">'+['Instauração','Instrução','Defesa','Relatório','Julgamento','Concluído'].map(function(t){return '<option>'+t+'</option>'}).join('')+'</select></label></div>'+
+  '<label>Fase inicial<select name="fase">'+FASES.map(function(t){return '<option>'+t+'</option>'}).join('')+'</select></label></div>'+
   '<div class="linha"><label>Data de instauração<input type="date" name="instauradoEm" value="'+esc(E.hoje)+'"></label><label>Prazo de conclusão<input type="date" name="prazo"></label></div>'+
   '<button type="button" class="sec" onclick="var d=this.form.querySelector(\'[data-repositorio-novo]\');d.hidden=!d.hidden">Repositório</button>'+
   '<div data-repositorio-novo hidden><div data-pastas-novo></div><button type="button" class="sec" onclick="adicionarPastaNovo(this.form)">Acrescentar pasta ou arquivo</button></div>'+
@@ -1456,9 +1458,9 @@ function viewDetalhe(){
   '</div>':'')+
   '</div>';
   var movs='<div class="card" style="padding-top:8px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Movimentações</h3>'+
-  (ad?'<button class="sec" style="margin:0" onclick="gerenciarMov('+p.id+')">Gerenciar movimentação</button>':'')+'</div><table>'+p.movs.map(function(m){
+  (ad?'<button class="sec" style="margin:0" onclick="gerenciarMov('+p.id+')">Gerenciar movimentação</button>':'')+'</div><div class="rolagem-movs" style="max-height:370px;overflow-y:auto;border-top:1px solid #e5e7eb;margin-top:6px"><table>'+p.movs.map(function(m){
     return '<tr><td style="width:110px">'+fmt(m.data)+'</td><td>'+esc(m.texto)+'</td></tr>';
-  }).join('')+'</table>'+(ad?'<dialog id="gestaoMov" style="width:min(1000px,92vw);max-height:85vh;overflow:auto;font-size:12px"></dialog><dialog id="dialogMov" style="width:min(420px,90vw)"></dialog>':'')+'</div>';
+  }).join('')+'</table></div>'+(ad?'<dialog id="gestaoMov" style="width:min(1000px,92vw);max-height:85vh;overflow:auto;font-size:12px"></dialog><dialog id="dialogMov" style="width:min(420px,90vw)"></dialog>':'')+'</div>';
   var pc='<div class="duas"><div class="card" id="pecas"><h3>Peças dos autos</h3><p class="muted" role="status">Buscando peças…</p></div><div class="lado" id="lado">'+conteudoLado()+'</div></div>';
   setTimeout(function(){carregarPecas(p.id)},0);
   return topo+movs+pc+(window.consultaPainel?rodapeSair():'');
@@ -1943,6 +1945,7 @@ function viewAcessos(){
   '<div class="card"><h3>Cadastros pendentes</h3><p class="muted">Pessoas que pediram acesso pela tela de entrada. Marque os processos que cada uma poderá ver e aprove. A aprovação compartilha as pastas desses processos (somente leitura) com o e-mail informado.</p><div id="acCad"></div></div>'+
   '<div class="card"><h3>Recuperação e redefinição de senha</h3><p class="muted">Ao aprovar, o sistema gera uma senha temporária que aparece <b>uma única vez</b> para você repassar. Ela permite acesso por 10 dias. A pessoa pode criar a senha permanente antes pelo botão Redefinir senha; após o prazo, a troca é obrigatória ao entrar.</p><div id="acRec"></div></div>'+
   '<div class="card"><h3>Usuários</h3><button class="sec" id="acSincDrive" onclick="sincronizarAcessosDrive()">Sincronizar com o Google Drive agora</button><p id="acDriveStatus" role="status"></p><div id="acLei"></div></div>'+
+  '<div class="card"><h3>Validade dos acessos</h3><p class="muted">Quem tem acesso de leitura, a quais processos e até quando. Vencido, a pessoa deixa de entrar e o Drive é retirado na rotina diária. Renove só quando o acesso continuar necessário.</p><div id="acValidade" role="status"></div></div>'+
   '<div class="card"><h3>Modalidades de acesso</h3><div id="acModalidades" role="status"></div></div>'+
   '<div class="card"><h3>Representantes</h3><div id="repAcessos" role="status"></div></div>'+
   (E.corregedor ? viewGestaoAcessos() : '');
@@ -2218,7 +2221,7 @@ function ajustarEscopoPecas(campo){
 function atualizarBotaoEscopo(grupo){var tipos=Array.from(grupo.querySelectorAll('input')).slice(1),botao=grupo.querySelector('button');if(botao)botao.textContent=tipos.every(function(c){return c.checked})?'Desmarcar todos':'Marcar todos'}
 function alternarEscopo(id){var grupo=document.getElementById(id),tipos=Array.from(grupo.querySelectorAll('input')).slice(1),marcar=!tipos.every(function(c){return c.checked});tipos.forEach(function(c){c.checked=marcar});grupo.querySelector('input').checked=!marcar;atualizarBotaoEscopo(grupo)}
 function seletorModalidadeBase(id){
-  return '<label>Modalidade<select id="'+id+'"><option value="usuario">Usuário</option><option value="colaborador">Colaborador</option></select></label><p class="muted">Usuário: Consulta Processual nos processos autorizados e Representações. Colaborador: Painel, Consulta Processual e Representações, conforme as permissões concedidas.</p>'+(id==='novoModo'?'<label>Links na mensagem de acesso<select id="novoDestino"><option value="ambos">Consulta Processual e Representações</option><option value="consulta">Somente Consulta Processual</option><option value="representacoes">Somente Representações</option></select></label><p class="muted">A escolha dos links não altera as permissões da conta.</p>':'');
+  return '<label>Modalidade<select id="'+id+'"><option value="usuario">Usuário</option><option value="colaborador">Colaborador</option></select></label><p class="muted">Usuário: Consulta Processual nos processos autorizados e Representações. Colaborador: Painel, Consulta Processual e Representações, conforme as permissões concedidas.</p>'+(id==='novoModo'?'<label>Links na mensagem de acesso<select id="novoDestino"><option value="ambos">Consulta Processual e Representações</option><option value="consulta">Somente Consulta Processual</option><option value="representacoes">Somente Representações</option></select></label><p class="muted">A escolha dos links não altera as permissões da conta.</p><label>Validade do acesso<select id="novoValidade"><option value="30">30 dias</option><option value="60">60 dias</option><option value="90" selected>90 dias</option><option value="180">180 dias</option><option value="365">365 dias</option></select></label><p class="muted">Vencido o prazo, a pessoa deixa de entrar e perde o acesso aos autos no Drive. Você pode renovar em Validade dos acessos. Não vale para colaborador.</p>':'');
 }
 function carregarModalidades(){
   var el=document.getElementById('acModalidades');
@@ -2288,7 +2291,8 @@ function mostrarMensagemAcesso(janela,r,processos){
   if(destino!=='consulta')links.push('Representações: https://sites.google.com/view/corregedoria-gcm-chapadinha-ma/representa%C3%A7%C3%B5es?authuser=0');
   if(r.modalidade==='colaborador')links.push('Painel: https://sites.google.com/view/corregedoria-gcm-chapadinha-ma?authuser=0');
   campo.value=[descricao,'',links.join('\n'),'E-mail para entrar:','','*'+r.email+'*','','Senha temporária:','','*'+r.senha+'*','','A senha temporária permite acesso por 10 dias. Depois desse prazo, ao entrar, será necessário criar sua senha permanente. Você também pode antecipar a troca pelo botão Redefinir senha.','',
-    'Para abrir os autos, use a conta Google informada.','','Se aparecer "Não foi possível abrir o arquivo", abra o link no navegador Chrome, com apenas a conta Google informada conectada (ou em aba anônima).'].join('\n');
+    ].concat(r.validade?['Este acesso vale até '+new Date(r.validade).toLocaleDateString('pt-BR',{timeZone:'America/Fortaleza'})+'. Depois dessa data será preciso pedir a renovação à Corregedoria.','']:[],[
+    'Para abrir os autos, use a conta Google informada.','','Se aparecer "Não foi possível abrir o arquivo", abra o link no navegador Chrome, com apenas a conta Google informada conectada (ou em aba anônima).']).join('\n');
   campo.hidden=false;
   status.textContent=r.aviso||'Mensagem pronta para compartilhar.';
   var copiar=janela.querySelector('#copiarJanAcesso');
@@ -2310,7 +2314,7 @@ function copiarTextoAcesso(campo,status){
     navigator.clipboard.writeText(campo.value).then(function(){status.textContent='Mensagem copiada.'},copiaAlternativa);
   }else copiaAlternativa();
 }
-function executarAcesso(botao,fn,args,feito,janela){
+function executarAcesso(botao,fn,args,feito,janela,falhou){
   if(botao.disabled)return;
   botao.disabled=true;
   return rpc.apply(null,[fn].concat(args)).then(function(resultado){
@@ -2322,6 +2326,7 @@ function executarAcesso(botao,fn,args,feito,janela){
       if(!janela.open)janela.showModal();
       janela.querySelector('#statusJanAcesso').textContent=texto;
       janela.querySelector('#fecharJanAcesso').hidden=false;
+      if(falhou)falhou(texto);
     }else alert(texto);
   }).finally(function(){botao.disabled=false});
 }
@@ -2338,9 +2343,21 @@ function concederDireto(botao){
   obrigatorios.forEach(function(campo){campo.required=true});
   if(!sipadValidarCampos(obrigatorios))return;
   var processos=numerosProc(ids.join(','));
-  var janela=abrirJanelaAcesso('Conceder acesso','Concedendo acesso e compartilhando os autos…');
   var tipos=Array.from(document.querySelectorAll('#novoEscopo input:checked')).map(function(c){return c.value}).filter(function(v){return v!=='mov'});
-  executarAcesso(botao,'concederAcessoDireto',[nome,email,cargo,ids,processos,document.getElementById('novoModo').value,document.getElementById('novoCpf').value,document.getElementById('novoDestino').value,tipos],function(r){
+  var modoNovo=document.getElementById('novoModo').value,diasValidade=Number(document.getElementById('novoValidade').value)||90;
+  if(!ids.length&&modoNovo!=='colaborador'){alert('Marque ao menos um processo para liberar.');return}
+  var nomesTipos={doc:'documentos',imagem:'imagens',video:'vídeos',audio:'áudios',link:'links'};
+  var resumo=['Confirme o acesso que será concedido:','',
+    'Pessoa: '+nome+' ('+email+')','Cargo: '+cargo,'Modalidade: '+(modoNovo==='colaborador'?'Colaborador (acessa o Painel)':'Usuário (consulta processual)'),
+    'Processos: '+(processos||ids.join(', ')),
+    'Poderá ver: '+(tipos.length?'movimentação e '+tipos.map(function(t){return nomesTipos[t]||t}).join(', '):'somente a movimentação'),
+    'Validade: '+(modoNovo==='colaborador'?'sem data final':diasValidade+' dias'),'',
+    'Os autos serão compartilhados no Drive com esse e-mail. Confirmar?'].join('\n');
+  if(!confirm(resumo))return;
+  var args=[nome,email,cargo,ids,processos,modoNovo,document.getElementById('novoCpf').value,document.getElementById('novoDestino').value,tipos,diasValidade];
+  function enviar(){
+  var janela=abrirJanelaAcesso('Conceder acesso','Concedendo acesso e compartilhando os autos…');
+  executarAcesso(botao,'concederAcessoDireto',args,function(r){
     mostrarMensagemAcesso(janela,r,processos);
     var novo={nome:nome,email:r.email,cargo:cargo,processos:ids.join(','),permissoes:'',status:'ativo'};
     var indice=LEI.findIndex(function(x){return x.email.toLowerCase().trim()===r.email});
@@ -2352,7 +2369,15 @@ function concederDireto(botao){
     document.querySelectorAll('input.novoProc').forEach(function(c){c.checked=false});
     sincronizarTodos('novoProc');
     atualizarAcessos(['listarLeitores']);
-  },janela);
+  },janela,function(texto){
+    if(args[10]||texto.indexOf('Já existe um cadastro com este CPF')===-1)return;
+    var salvar=document.createElement('button');
+    salvar.type='button';salvar.className='primario';salvar.id='salvarJanAcesso';salvar.textContent='Salvar mesmo assim';
+    salvar.onclick=function(){janela.close();janela.remove();args[10]=true;enviar()};
+    janela.querySelector('.acoes').prepend(salvar,' ');
+  });
+  }
+  enviar();
 }
 function atualizarAcessos(funcoes,mensagem){
   funcoes.forEach(function(fn){delete dadosPainel[fn]});
@@ -2456,7 +2481,36 @@ function carregarAcessos(funcoes){
     el.innerHTML=l.length?l.map(function(s,i){return '<div class="card" style="margin:8px 0"><b>'+esc(s.nome||s.email)+'</b><div class="muted">'+esc(s.email)+' · '+esc(s.dataHora)+'</div>'+(s.admin?'<div class="msg erro">Conta de administrador: só o proprietário redefine (pelo editor do Apps Script).</div>':'<div class="acoes"><button class="primario" onclick="aprovarRec('+i+',this)">Aprovar e gerar senha temporária</button> <button class="sec" onclick="negarRec('+i+',this)">Negar</button></div>')+'</div>'}).join(''):'<p class="muted">Nenhum pedido de recuperação.</p>';
   },function(er){erroEm('acRec',er)});
   carregarLista('listarLeitores',renderLeitores,function(er){erroEm('acLei',er)});
+  carregarLista('listarValidadesAcessos',renderValidades,function(er){erroEm('acValidade',er)});
   return Promise.all(cargas);
+}
+var VALIDADES=[];
+function dataValidade(ms){return ms?new Date(ms).toLocaleDateString('pt-BR',{timeZone:'America/Fortaleza'}):'sem data'}
+function renderValidades(lista){
+  var el=document.getElementById('acValidade');if(!el)return;
+  VALIDADES=lista||[];
+  if(!VALIDADES.length){el.innerHTML='<p class="muted">Nenhum acesso de leitura ativo.</p>';return}
+  el.innerHTML=VALIDADES.map(function(v,i){
+    var alerta=v.situacao==='vencido'?'erro':v.situacao==='vence em breve'||v.situacao==='sem validade'?'aviso':'';
+    var texto=v.situacao==='sem validade'?'Sem data final (acesso antigo): renove para passar a ter validade':
+      v.situacao==='vencido'?'Venceu em '+dataValidade(v.validade)+(v.driveRevogado?' · Drive já retirado':' · Drive será retirado na próxima rotina'):
+      'Válido até '+dataValidade(v.validade)+' ('+v.diasRestantes+' dias)';
+    return '<div class="card" style="margin:8px 0"><b>'+esc(v.nome||v.email)+'</b> · '+esc(v.cargo)+'<div class="muted">'+esc(v.email)+' · processos: '+esc(numerosProc(v.processos)||v.processos||'nenhum')+'</div>'+
+      '<p'+(alerta?' class="msg '+alerta+'"':'')+'>'+esc(texto)+'</p>'+
+      '<div class="acoes"><select id="validadeDias'+i+'"><option value="30">30 dias</option><option value="60">60 dias</option><option value="90" selected>90 dias</option><option value="180">180 dias</option><option value="365">365 dias</option></select> '+
+      '<button class="sec" onclick="renovarValidade('+i+',this)">Renovar</button></div></div>';
+  }).join('');
+}
+function renovarValidade(i,botao){
+  var v=VALIDADES[i],dias=Number(document.getElementById('validadeDias'+i).value)||90;
+  if(!v||botao.disabled)return;
+  if(!confirm('Renovar o acesso de '+(v.nome||v.email)+' ('+v.email+') por '+dias+' dias?\n\nProcessos: '+(numerosProc(v.processos)||v.processos)))return;
+  botao.disabled=true;
+  rpc('renovarValidadeAcesso',v.email,dias).then(function(r){
+    delete dadosPainel.listarValidadesAcessos;
+    alert('Acesso renovado até '+dataValidade(r.validade)+'.');
+    atualizarAcessos(['listarValidadesAcessos']);
+  }).catch(function(er){alert(er.message||String(er))}).finally(function(){botao.disabled=false});
 }
 function sincronizarAcessosDrive(botaoId,statusId){
   var botao=document.getElementById(botaoId||'acSincDrive'), status=document.getElementById(statusId||'acDriveStatus');
@@ -3334,7 +3388,7 @@ function atualizarIndicadores(){
   rpcDiscreto('getEstado').then(function(e){
     var vencida=false;
     var n=(e.processos||[]).filter(function(p){
-      var restam=p.fase!=='Concluído'&&p.prazoProrrogado?dias(e.hoje,p.prazoProrrogado):null;
+      var restam=prazoCorrendo(p)&&p.prazoProrrogado?dias(e.hoje,p.prazoProrrogado):null;
       if(restam!==null&&restam<0)vencida=true;
       return (restam!==null&&restam<=5)||(e.corregedor&&p.pedidoFases);
     }).length;
