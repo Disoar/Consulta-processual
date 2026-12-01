@@ -128,7 +128,7 @@ button:disabled{opacity:.5;cursor:default}
  .lado.aberto>*{direction:ltr}
  .lado.aberto>.card{height:auto}
  .lado.aberto .vtopo{position:sticky;top:-12px;z-index:3;margin:-12px -12px 0;padding:12px;background:#fff}
- .visor.visor-peca iframe{max-height:calc(var(--alt-visor,calc(100dvh - 2 * var(--recuo-visor))) - 94px)}
+ .visor.visor-peca iframe{max-height:calc(var(--alt-visor,calc(100dvh - 2 * var(--recuo-visor))) - 150px)}
 }
 a.pc{color:#0a0f1a;font-weight:600;text-decoration:none;cursor:pointer}
 a.pc:hover{color:var(--azul2)}
@@ -1594,7 +1594,14 @@ function painelVisor(){
     '<p class="muted" style="margin:12px 0">Este vídeo é do YouTube. Ele abre em outra aba, com o login da sua conta Google.</p>'+
     '<a class="primario" href="'+esc(ytLink)+'" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;padding:10px 16px">Assistir no YouTube</a></div>';
   return '<div class="card"><div class="vtopo"><b>'+esc(vis.nome)+' <span class="visor-carregando" id="visorCarregando" role="status">· Carregando...</span></b><span id="acaoPdfPeca"></span><button class="sec" onclick="fechar()">Fechar</button></div>'+
-  '<div class="visor visor-peca" data-tipo="'+esc(vis.tipo)+'" style="margin-top:10px;--proporcao-peca:'+proporcao+'"><iframe id="vf" onload="var aviso=document.getElementById(\'visorCarregando\');if(aviso)aviso.remove()" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox" '+('src="'+esc(srcVisor())+'"')+' allow="autoplay; fullscreen" allowfullscreen></iframe></div></div>';
+  avisoDriveConsulta()+
+  '<div class="visor visor-peca" data-tipo="'+esc(vis.tipo)+'" style="margin-top:10px;--proporcao-peca:'+proporcao+'"><iframe id="vf" onload="var aviso=document.getElementById(\'visorCarregando\');if(aviso)aviso.remove()" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation" '+('src="'+esc(srcVisor())+'"')+' allow="autoplay; fullscreen" allowfullscreen></iframe></div></div>';
+}
+function avisoDriveConsulta(){
+  var m=String(srcVisor()).match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]{10,})\/preview/);
+  if(!m)return '';
+  return '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px"><a class="primario" href="https://drive.google.com/file/d/'+m[1]+'/view" target="_blank" rel="noopener noreferrer" style="display:inline-block;text-decoration:none;padding:10px 16px;background:var(--navy);color:#fff;border-radius:8px;font-weight:600;font-size:14px">Abrir no Drive</a>'+
+    '<span class="muted" style="flex:1;min-width:220px;font-size:13px">A peça não apareceu abaixo? Abra no Drive e entre com a conta Google do e-mail que recebeu o acesso.</span></div>';
 }
 function conteudoLado(){
   setTimeout(atualizarSetaPrimeiraPeca,0);
